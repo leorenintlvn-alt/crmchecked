@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LEOREN CRM - Hệ thống quản lý khách hàng nội bộ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: "Inter", "Segoe UI", "Microsoft YaHei", "SimSun", -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .font-cn {
+      font-family: "Microsoft YaHei", "SimSun", "PingFang SC", sans-serif;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP PREVIEW BAR (Switch Role & Language to test business rules) -->
+  <div class="bg-[#091a32] text-white px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 border-b border-blue-900/60">
+    <div class="flex items-center gap-2">
+      <span class="px-2 py-0.5 rounded bg-blue-600 font-semibold">BẢN XEM TRƯỚC GIAO DIỆN & NGHIỆP VỤ</span>
+      <span class="text-slate-300 hidden sm:inline">Chuyển nhanh tài khoản để kiểm tra phân quyền Admin / Sale A / Sale B:</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button onclick="switchDemoAccount('admin')" id="btn-role-admin" class="px-2.5 py-1 rounded font-semibold bg-blue-600 text-white">Admin (leorenintlvn@gmail.com)</button>
+      <button onclick="switchDemoAccount('saleA')" id="btn-role-saleA" class="px-2.5 py-1 rounded font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">Sale A (Minh Quân)</button>
+      <button onclick="switchDemoAccount('saleB')" id="btn-role-saleB" class="px-2.5 py-1 rounded font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">Sale B (Thu Hà)</button>
+      <button onclick="openLoginModal()" class="px-2.5 py-1 rounded font-semibold bg-amber-600 text-white hover:bg-amber-500">Test Đăng nhập / Đổi MK</button>
+      <div class="inline-flex rounded border border-slate-700 overflow-hidden ml-1">
+        <button onclick="setLang('vi')" id="btn-lang-vi" class="px-2 py-1 bg-white text-[#0f294a] font-bold">VI</button>
+        <button onclick="setLang('zh')" id="btn-lang-zh" class="px-2 py-1 bg-slate-800 text-slate-300 font-cn">中文</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP LAYOUT -->
+  <div class="flex-1 flex flex-col md:flex-row">
+    <!-- SIDEBAR -->
+    <aside class="w-full md:w-64 bg-[#0f294a] text-white flex flex-col shrink-0">
+      <div class="p-4 border-b border-blue-900/70 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <!-- LOGO PLACEHOLDER (Easily replaceable via Logo URL) -->
+          <div id="brand-logo-box" class="h-10 w-10 rounded-lg bg-white text-[#0f294a] font-extrabold text-lg flex items-center justify-center shadow-sm">
+            L
+          </div>
+          <div>
+            <div class="font-bold text-lg tracking-wider leading-none">LEOREN</div>
+            <div class="text-[11px] text-blue-200 mt-1" data-i18n="systemSub">Hệ thống CRM nội bộ</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CURRENT USER INFO -->
+      <div class="px-4 py-3 bg-blue-950/50 border-b border-blue-900/60 text-xs">
+        <div class="text-blue-200" data-i18n="loggedInAs">Đang đăng nhập:</div>
+        <div id="current-user-name" class="font-bold text-sm text-white mt-0.5">Admin LEOREN</div>
+        <div id="current-user-email" class="text-blue-300 text-[11px]">leorenintlvn@gmail.com</div>
+        <span id="current-user-badge" class="inline-block mt-1.5 px-2 py-0.5 rounded bg-blue-600 text-[10px] font-bold uppercase">ADMIN</span>
+      </div>
+
+      <!-- NAVIGATION -->
+      <nav id="sidebar-nav" class="flex-1 p-3 space-y-1 text-sm overflow-y-auto"></nav>
+
+      <!-- REALTIME STATUS -->
+      <div class="p-3 border-t border-blue-900/70 text-[11px] text-blue-200 flex items-center gap-2">
+        <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span data-i18n="realtimeReady">Đồng bộ thời gian thực: Sẵn sàng</span>
+      </div>
+    </aside>
+
+    <!-- CONTENT AREA -->
+    <main class="flex-1 flex flex-col min-w-0">
+      <!-- TOP HEADER -->
+      <header class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 id="page-title" class="text-lg sm:text-xl font-bold text-[#0f294a]">Dashboard tổng quan</h1>
+          <p id="page-subtitle" class="text-xs text-slate-500">Quản lý khách hàng, thời hạn bảo vệ và phê duyệt nghiệp vụ</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="navigate('notifications')" class="relative p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700" title="Thông báo">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+            <span id="notif-badge" class="absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+          </button>
+          <button id="btn-quick-add" onclick="navigate('add_customer')" class="px-3.5 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold shadow-xs">
+            + <span data-i18n="addCustomer">Thêm khách hàng</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- DYNAMIC VIEW CONTAINER -->
+      <div id="app-content" class="p-4 sm:p-6 flex-1 overflow-y-auto"></div>
+    </main>
+  </div>
+
+  <!-- MODAL CONTAINER -->
+  <div id="modal-backdrop" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center p-4 z-50">
+    <div id="modal-box" class="bg-white rounded-xl border border-slate-200 shadow-xl max-w-lg w-full overflow-hidden"></div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast-box" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm"></div>
+
+  <script>
+    // =========================================================================
+    // 1. I18N DICTIONARY (VIETNAMESE & CHINESE)
+    // =========================================================================
+    const I18N = {
+      vi: {
+        systemSub: "Hệ thống CRM nội bộ",
+        loggedInAs: "Đang đăng nhập:",
+        realtimeReady: "Đồng bộ thời gian thực: Sẵn sàng",
+        addCustomer: "Thêm khách hàng",
+        navDashboard: "Dashboard tổng quan",
+        navMyCustomers: "Khách hàng của tôi",
+        navAllCustomers: "Quản lý toàn bộ khách hàng",
+        navAddCustomer: "Thêm khách hàng mới",
+        navExpiring: "Khách hàng sắp hết hạn",
+        navPublicPool: "Khách hàng chờ nhận",
+        navExtensions: "Yêu cầu gia hạn (+30 ngày)",
+        navTransactions: "Xác nhận giao dịch (+180 ngày)",
+        navUsers: "Quản lý tài khoản Sale",
+        navLogs: "Lịch sử hoạt động",
+        navExport: "Báo cáo & Xuất Excel",
+        navNotifications: "Thông báo hệ thống",
+      },
+      zh: {
+        systemSub: "内部客户关系管理系统",
+        loggedInAs: "当前登录：",
+        realtimeReady: "实时同步：已就绪",
+        addCustomer: "新增客户",
+        navDashboard: "系统总览看板",
+        navMyCustomers: "我的客户列表",
+        navAllCustomers: "全部客户管理",
+        navAddCustomer: "新增客户资料",
+        navExpiring: "即将到期客户",
+        navPublicPool: "待认领客户池",
+        navExtensions: "延期申请（+30天）",
+        navTransactions: "成交确认（+180天）",
+        navUsers: "销售账号管理",
+        navLogs: "系统操作日志",
+        navExport: "报表与导出 Excel",
+        navNotifications: "系统通知",
+      }
+    };
+
+    // =========================================================================
+    // 2. PREVIEW STATE & BUSINESS LOGIC SIMULATION
+    // =========================================================================
+    let currentLang = "vi";
+    let currentRoleKey = "admin";
+    let currentRoute = "dashboard";
+    let selectedCustomerId = null;
+
+    const users = [
+      { id: "u-admin", email: "leorenintlvn@gmail.com", name: "Admin LEOREN", role: "admin", status: "active", mustChangePwd: false },
+      { id: "u-saleA", email: "quan.sale@leoren.vn", name: "Nguyễn Minh Quân (Sale A)", role: "sale", status: "active", mustChangePwd: false },
+      { id: "u-saleB", email: "ha.sale@leoren.vn", name: "Trần Thu Hà (Sale B)", role: "sale", status: "active", mustChangePwd: true },
+    ];
+
+    function addDays(baseDate, days) {
+      const d = new Date(baseDate);
+      d.setDate(d.getDate() + days);
+      return d.toISOString();
+    }
+
+    const now = new Date();
+
+    let customers = [
+      {
+        id: "c-1",
+        company_name_vi: "CÔNG TY TNHH XÂY DỰNG HẠ TẦNG ĐẠI NAM",
+        company_name_cn: "大南基础设施建设有限公司",
+        company_name_en: "DAI NAM INFRASTRUCTURE CONSTRUCTION CO., LTD",
+        tax_code: "0315892410",
+        address: "Số 128 Nguyễn Văn Linh, Quận 7, TP. Hồ Chí Minh",
+        company_email: "muahang@dainamconst.vn",
+        industry: "Xây dựng cầu đường & Hạ tầng",
+        source: "Khách tự tìm / Khảo sát công trình",
+        demand: "Cần thuê cẩu tháp và giàn giáo nêm cho dự án KCN",
+        tier: "A",
+        price_level: "B",
+        status: "protected",
+        current_owner_id: "u-saleA",
+        created_by: "u-saleA",
+        protection_start_at: addDays(now, -82),
+        protection_end_at: addDays(now, 8), // Sắp hết hạn (còn 8 ngày)
+        has_used_extension: false,
+        notes: [
+          { id: "n-1", sale_id: "u-saleA", author: "Nguyễn Minh Quân (Sale A)", content: "Đã gửi báo giá sơ bộ qua Zalo, khách hẹn tuần sau chốt khối lượng.", created_at: addDays(now, -5) }
+        ],
+        ownership_history: [
+          { sale_name: "Nguyễn Minh Quân (Sale A)", type: "Tạo mới (90 ngày)", started_at: addDays(now, -82), ended_at: null }
+        ]
+      },
+      {
+        id: "c-2",
+        company_name_vi: "CÔNG TY CỔ PHẦN CƠ ĐIỆN VÀ THIẾT BỊ BÌNH DƯƠNG",
+        company_name_cn: "平阳机电与设备股份公司",
+        company_name_en: "BINH DUONG M&E EQUIPMENT JSC",
+        tax_code: "3702948123",
+        address: "Lô B4, KCN VSIP II, TP. Thủ Dầu Một, Bình Dương",
+        company_email: "procurement@bdme.vn",
+        industry: "Cơ điện & Nhà xưởng công nghiệp",
+        source: "Giới thiệu đối tác",
+        demand: "Mua máy phát điện công nghiệp 500kVA và thiết bị nâng hạ",
+        tier: "B",
+        price_level: "A",
+        status: "protected",
+        current_owner_id: "u-saleB",
+        created_by: "u-saleB",
+        protection_start_at: addDays(now, -20),
+        protection_end_at: addDays(now, 70),
+        has_used_extension: false,
+        notes: [
+          { id: "n-2", sale_id: "u-saleB", author: "Trần Thu Hà (Sale B)", content: "Thông tin riêng tư của Sale B: Khách đang so sánh giá với 2 nhà cung cấp khác.", created_at: addDays(now, -2) }
+        ],
+        ownership_history: [
+          { sale_name: "Trần Thu Hà (Sale B)", type: "Tạo mới (90 ngày)", started_at: addDays(now, -20), ended_at: null }
+        ]
+      },
+      {
+        id: "c-3",
+        company_name_vi: "CÔNG TY TNHH ĐẦU TƯ XÂY LẮP PHƯƠNG ĐÔNG",
+        company_name_cn: "东方建筑安装投资有限公司",
+        company_name_en: "PHUONG DONG CONSTRUCTION INVESTMENT CO., LTD",
+        tax_code: "0108765432",
+        address: "Tầng 6, Tòa nhà Sông Đà, Nam Từ Liêm, Hà Nội",
+        company_email: "contact@phuongdongci.vn",
+        industry: "Thi công nhà cao tầng",
+        source: "Data hội chợ triển lãm Vietbuild",
+        demand: "Thiết bị thi công nền móng và cốp pha nhôm",
+        tier: "C",
+        price_level: "C",
+        status: "public_pool",
+        current_owner_id: null,
+        created_by: "u-saleB",
+        protection_start_at: addDays(now, -92),
+        protection_end_at: addDays(now, -2),
+        has_used_extension: true,
+        notes: [
+          { id: "n-3", sale_id: "u-saleB", author: "Trần Thu Hà (Sale B)", content: "Ghi chú cũ của Sale B (Ẩn hoàn toàn khi ở kho chờ nhận).", created_at: addDays(now, -40) }
+        ],
+        ownership_history: [
+          { sale_name: "Trần Thu Hà (Sale B)", type: "Tạo mới (90 ngày)", started_at: addDays(now, -92), ended_at: addDays(now, -2) }
+        ]
+      }
+    ];
+
+    let extensionRequests = [
+      {
+        id: "ext-1",
+        customer_id: "c-1",
+        sale_id: "u-saleA",
+        reason: "Khách hàng đang trình Hội đồng quản trị phê duyệt ngân sách giai đoạn 2, dự kiến ký hợp đồng trong 2 tuần tới.",
+        status: "pending",
+        created_at: addDays(now, -1)
+      }
+    ];
+
+    let transactions = [
+      {
+        id: "tx-1",
+        customer_id: "c-2",
+        sale_id: "u-saleB",
+        transaction_info: "Đã ký hợp đồng cung cấp 02 máy phát điện 500kVA và nhận tạm ứng 40%. Đã gửi ảnh hợp đồng & UNC qua Zalo cho Admin.",
+        transaction_amount: "1.450.000.000 VNĐ",
+        transaction_date: now.toISOString().slice(0, 10),
+        status: "pending",
+        confirmed_by: null,
+        confirmed_at: null,
+        created_at: now.toISOString()
+      }
+    ];
+
+    let activityLogs = [
+      { actor: "Admin LEOREN", action: "Đăng nhập hệ thống", detail: "leorenintlvn@gmail.com", time: formatDateTime(addDays(now, -0.1)) },
+      { actor: "Nguyễn Minh Quân (Sale A)", action: "Gửi yêu cầu gia hạn (+30 ngày)", detail: "CÔNG TY TNHH XÂY DỰNG HẠ TẦNG ĐẠI NAM", time: formatDateTime(addDays(now, -1)) },
+      { actor: "Trần Thu Hà (Sale B)", action: "Gửi yêu cầu xác nhận giao dịch", detail: "CÔNG TY CỔ PHẦN CƠ ĐIỆN VÀ THIẾT BỊ BÌNH DƯƠNG", time: formatDateTime(now.toISOString()) },
+    ];
+
+    let notifications = [
+      { id: "nt-1", target_role: "admin", title: "Yêu cầu gia hạn mới", message: "Sale A gửi yêu cầu gia hạn 30 ngày cho ĐẠI NAM.", read: false, time: "10 phút trước" },
+      { id: "nt-2", target_role: "admin", title: "Yêu cầu xác nhận giao dịch", message: "Sale B gửi yêu cầu xác nhận giao dịch CƠ ĐIỆN BÌNH DƯƠNG (đối chiếu Zalo).", read: false, time: "Vừa xong" },
+      { id: "nt-3", target_role: "sale", title: "Cảnh báo sắp hết hạn (còn 8 ngày)", message: "Khách hàng ĐẠI NAM sắp hết thời hạn bảo vệ.", read: false, time: "1 giờ trước" }
+    ];
+
+    // =========================================================================
+    // 3. HELPERS
+    // =========================================================================
+    function getCurrentUser() {
+      if (currentRoleKey === "admin") return users[0];
+      if (currentRoleKey === "saleA") return users[1];
+      return users[2];
+    }
+
+    function formatDate(iso) {
+      if (!iso) return "—";
+      const d = new Date(iso);
+      return d.toLocaleDateString("vi-VN");
+    }
+
+    function formatDateTime(iso) {
+      if (!iso) return "—";
+      const d = new Date(iso);
+      return d.toLocaleString("vi-VN", { hour12: false });
+    }
+
+    function daysRemaining(endIso) {
+      if (!endIso) return 0;
+      const diff = new Date(endIso).getTime() - Date.now();
+      return Math.ceil(diff / (1000 * 60 * 60 * 24));
+    }
+
+    function showToast(msg, type = "success") {
+      const box = document.getElementById("toast-box");
+      const el = document.createElement("div");
+      const colors = type === "error"
+        ? "bg-red-700 text-white border-red-800"
+        : type === "warn"
+        ? "bg-amber-600 text-white border-amber-700"
+        : "bg-[#0f294a] text-white border-blue-700";
+      el.className = `px-4 py-3 rounded-lg shadow-lg border text-xs font-medium transition ${colors}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 4200);
+    }
+
+    function addLog(action, detail) {
+      const u = getCurrentUser();
+      activityLogs.unshift({
+        actor: u.name,
+        action,
+        detail,
+        time: formatDateTime(new Date().toISOString())
+      });
+    }
+
+    function setLang(lang) {
+      currentLang = lang;
+      document.getElementById("btn-lang-vi").className = lang === "vi" ? "px-2 py-1 bg-white text-[#0f294a] font-bold" : "px-2 py-1 bg-slate-800 text-slate-300";
+      document.getElementById("btn-lang-zh").className = lang === "zh" ? "px-2 py-1 bg-white text-[#0f294a] font-bold font-cn" : "px-2 py-1 bg-slate-800 text-slate-300 font-cn";
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const key = el.getAttribute("data-i18n");
+        if (I18N[lang][key]) el.textContent = I18N[lang][key];
+      });
+      renderSidebar();
+      renderView();
+    }
+
+    function switchDemoAccount(roleKey) {
+      const target = roleKey === "admin" ? users[0] : roleKey === "saleA" ? users[1] : users[2];
+      if (target.status === "locked") {
+        showToast("Tài khoản này đang bị khóa bởi Admin! Không thể truy cập.", "error");
+        return;
+      }
+      currentRoleKey = roleKey;
+      ["admin", "saleA", "saleB"].forEach(k => {
+        const btn = document.getElementById("btn-role-" + k);
+        btn.className = k === roleKey
+          ? "px-2.5 py-1 rounded font-semibold bg-blue-600 text-white"
+          : "px-2.5 py-1 rounded font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700";
+      });
+
+      const u = getCurrentUser();
+      document.getElementById("current-user-name").textContent = u.name;
+      document.getElementById("current-user-email").textContent = u.email;
+      const badge = document.getElementById("current-user-badge");
+      badge.textContent = u.role.toUpperCase();
+      badge.className = u.role === "admin"
+        ? "inline-block mt-1.5 px-2 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-extrabold uppercase"
+        : "inline-block mt-1.5 px-2 py-0.5 rounded bg-blue-600 text-white text-[10px] font-bold uppercase";
+
+      if (currentRoute === "users" || currentRoute === "export") {
+        if (u.role !== "admin") currentRoute = "dashboard";
+      }
+      renderSidebar();
+      renderView();
+      showToast(`Đã chuyển sang góc nhìn: ${u.name}`);
+    }
+
+    // =========================================================================
+    // 4. SIDEBAR & ROUTING
+    // =========================================================================
+    function renderSidebar() {
+      const u = getCurrentUser();
+      const t = I18N[currentLang];
+      const nav = document.getElementById("sidebar-nav");
+
+      const pendingExtCount = extensionRequests.filter(x => x.status === "pending").length;
+      const pendingTxCount = transactions.filter(x => x.status === "pending").length;
+      const poolCount = customers.filter(c => c.status === "public_pool").length;
+
+      const items = u.role === "admin"
+        ? [
+            { id: "dashboard", label: t.navDashboard },
+            { id: "customers", label: t.navAllCustomers },
+            { id: "add_customer", label: t.navAddCustomer },
+            { id: "public_pool", label: t.navPublicPool, badge: poolCount },
+            { id: "extensions", label: t.navExtensions, badge: pendingExtCount },
+            { id: "transactions", label: t.navTransactions, badge: pendingTxCount },
+            { id: "users", label: t.navUsers },
+            { id: "logs", label: t.navLogs },
+            { id: "export", label: t.navExport },
+          ]
+        : [
+            { id: "dashboard", label: t.navDashboard },
+            { id: "customers", label: t.navMyCustomers },
+            { id: "add_customer", label: t.navAddCustomer },
+            { id: "expiring", label: t.navExpiring },
+            { id: "public_pool", label: t.navPublicPool, badge: poolCount },
+            { id: "extensions", label: t.navExtensions },
+            { id: "transactions", label: t.navTransactions },
+          ];
+
+      nav.innerHTML = items.map(item => {
+        const active = currentRoute === item.id;
+        return `
+          <button onclick="navigate('${item.id}')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left transition ${
+            active ? "bg-blue-700 text-white font-semibold" : "text-blue-100 hover:bg-blue-900/60"
+          }">
+            <span class="truncate">${item.label}</span>
+            ${item.badge ? `<span class="ml-2 px-1.5 py-0.5 text-[10px] font-bold rounded-full ${active ? "bg-white text-[#0f294a]" : "bg-blue-500 text-white"}">${item.badge}</span>` : ""}
+          </button>
+        `;
+      }).join("");
+
+      const unread = notifications.filter(n => !n.read && (u.role === "admin" ? n.target_role === "admin" : n.target_role === "sale")).length;
+      document.getElementById("notif-badge").textContent = unread;
+    }
+
+    function navigate(route, customerId = null) {
+      currentRoute = route;
+      if (customerId) selectedCustomerId = customerId;
+      renderSidebar();
+      renderView();
+    }
+
+    // =========================================================================
+    // 5. VIEWS RENDERER
+    // =========================================================================
+    function renderView() {
+      const u = getCurrentUser();
+      const container = document.getElementById("app-content");
+      const titleEl = document.getElementById("page-title");
+      const subEl = document.getElementById("page-subtitle");
+
+      // Accessible customers based on strict RLS rule
+      const visibleCustomers = u.role === "admin"
+        ? customers
+        : customers.filter(c => c.current_owner_id === u.id);
+
+      if (currentRoute === "dashboard") {
+        titleEl.textContent = u.role === "admin" ? "Dashboard tổng quan toàn hệ thống" : `Dashboard kinh doanh — ${u.name}`;
+        subEl.textContent = u.role === "admin"
+          ? "Theo dõi toàn bộ dữ liệu khách hàng, yêu cầu chờ duyệt và hiệu suất Sale"
+          : "Chỉ hiển thị khách hàng thuộc quyền quản lý của bạn (dữ liệu Sale khác được bảo mật tuyệt đối)";
+
+        const protectedCount = visibleCustomers.filter(c => c.status === "protected").length;
+        const expiringCount = visibleCustomers.filter(c => c.status === "protected" && daysRemaining(c.protection_end_at) <= 15).length;
+        const poolCount = customers.filter(c => c.status === "public_pool").length;
+        const pendingApprovals = extensionRequests.filter(x => x.status === "pending").length + transactions.filter(x => x.status === "pending").length;
+
+        container.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+              <div class="text-xs font-semibold text-slate-500 uppercase">Khách đang bảo vệ</div>
+              <div class="text-2xl font-bold text-[#0f294a] mt-1">${protectedCount}</div>
+              <div class="text-[11px] text-emerald-600 mt-1">Chu kỳ bảo vệ 90 / 180 ngày</div>
+            </div>
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+              <div class="text-xs font-semibold text-slate-500 uppercase">Sắp hết hạn (≤ 15 ngày)</div>
+              <div class="text-2xl font-bold text-amber-600 mt-1">${expiringCount}</div>
+              <div class="text-[11px] text-slate-500 mt-1">Cảnh báo mốc 15, 7 và 3 ngày</div>
+            </div>
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+              <div class="text-xs font-semibold text-slate-500 uppercase">Khách hàng chờ nhận</div>
+              <div class="text-2xl font-bold text-blue-700 mt-1">${poolCount}</div>
+              <div class="text-[11px] text-slate-500 mt-1">Kho công khai cho toàn bộ Sale</div>
+            </div>
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+              <div class="text-xs font-semibold text-slate-500 uppercase">Yêu cầu chờ Admin duyệt</div>
+              <div class="text-2xl font-bold text-indigo-700 mt-1">${pendingApprovals}</div>
+              <div class="text-[11px] text-slate-500 mt-1">Gia hạn & Xác nhận giao dịch</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <h2 class="font-bold text-sm text-[#0f294a]">Danh sách khách hàng đang quản lý (${visibleCustomers.length})</h2>
+              <button onclick="navigate('customers')" class="text-xs font-semibold text-blue-700 hover:underline">Xem tất cả & Lọc chi tiết →</button>
+            </div>
+            ${renderCustomerTableHTML(visibleCustomers, u)}
+          </div>
+        `;
+        return;
+      }
+
+      if (currentRoute === "customers" || currentRoute === "expiring") {
+        const isExpiringOnly = currentRoute === "expiring";
+        titleEl.textContent = isExpiringOnly ? "Khách hàng sắp hết hạn bảo vệ (≤ 15 ngày)" : (u.role === "admin" ? "Quản lý toàn bộ khách hàng" : "Danh sách khách hàng của tôi");
+        subEl.textContent = "Lọc độc lập theo Hạng khách hàng (A/B/C), Mức giá (A/B/C) và tìm kiếm theo Tên công ty / Mã số thuế";
+
+        const baseList = isExpiringOnly
+          ? visibleCustomers.filter(c => c.status === "protected" && daysRemaining(c.protection_end_at) <= 15)
+          : visibleCustomers;
+
+        container.innerHTML = `
+          <div class="bg-white p-4 rounded-xl border border-slate-200 mb-4 flex flex-wrap items-center gap-3">
+            <input id="filter-search" oninput="applyCustomerFilters()" type="text" placeholder="Tìm tên công ty (Việt/Trung/Anh) hoặc Mã số thuế..." class="flex-1 min-w-[220px] px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600" />
+            <select id="filter-tier" onchange="applyCustomerFilters()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="">Tất cả Hạng KH (A/B/C)</option>
+              <option value="A">Hạng A</option>
+              <option value="B">Hạng B</option>
+              <option value="C">Hạng C</option>
+            </select>
+            <select id="filter-price" onchange="applyCustomerFilters()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="">Tất cả Mức giá (A/B/C)</option>
+              <option value="A">Mức giá A</option>
+              <option value="B">Mức giá B</option>
+              <option value="C">Mức giá C</option>
+            </select>
+          </div>
+          <div id="filtered-customers-wrap" class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            ${renderCustomerTableHTML(baseList, u)}
+          </div>
+        `;
+        return;
+      }
+
+      if (currentRoute === "add_customer") {
+        titleEl.textContent = "Thêm khách hàng mới";
+        subEl.textContent = "Tự động kiểm tra trùng Mã số thuế trên toàn hệ thống và kích hoạt bảo vệ 90 ngày";
+
+        container.innerHTML = `
+          <div class="max-w-3xl bg-white rounded-xl border border-slate-200 p-6 shadow-2xs">
+            <div class="mb-5 p-3.5 rounded-lg bg-blue-50 border border-blue-200 text-xs text-blue-900">
+              <strong>Lưu ý nghiệp vụ LEOREN:</strong> Hệ thống không lưu trường người liên hệ và số điện thoại. <strong>Hạng khách hàng (A/B/C)</strong> và <strong>Mức giá khách hàng (A/B/C)</strong> là hai trường độc lập, chỉ dùng để phân loại.
+            </div>
+
+            <form onsubmit="handleCreateCustomer(event)" class="space-y-4">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Mã số thuế (Bắt buộc, duy nhất) *</label>
+                  <div class="flex gap-2">
+                    <input id="inp-tax" required type="text" onblur="checkTaxCodeLive()" placeholder="VD: 0312345678" class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg uppercase focus:ring-2 focus:ring-blue-600 focus:outline-none" />
+                    <button type="button" onclick="checkTaxCodeLive()" class="px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg border border-slate-300">Kiểm tra MST</button>
+                  </div>
+                  <div id="tax-check-result" class="mt-1.5 text-xs"></div>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Email công ty</label>
+                  <input id="inp-email" type="email" placeholder="info@company.vn" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Tên công ty tiếng Việt (Bắt buộc) *</label>
+                <input id="inp-name-vi" required type="text" placeholder="CÔNG TY TNHH ..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Tên công ty tiếng Trung (Không bắt buộc)</label>
+                  <input id="inp-name-cn" type="text" placeholder="例如：越南建设设备有限公司" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-cn" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Tên công ty tiếng Anh (Không bắt buộc)</label>
+                  <input id="inp-name-en" type="text" placeholder="COMPANY LIMITED" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Địa chỉ đăng ký</label>
+                <input id="inp-address" type="text" placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Ngành nghề</label>
+                  <input id="inp-industry" type="text" placeholder="VD: Xây dựng dân dụng, Cầu đường..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Nguồn khách hàng</label>
+                  <input id="inp-source" type="text" placeholder="VD: Khảo sát công trình, Website, Giới thiệu..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Hạng khách hàng (Độc lập)</label>
+                  <select id="inp-tier" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+                    <option value="A">Hạng A</option>
+                    <option value="B" selected>Hạng B</option>
+                    <option value="C">Hạng C</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Mức giá khách hàng (Độc lập - chỉ phân loại)</label>
+                  <select id="inp-price" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+                    <option value="A">Mức giá A</option>
+                    <option value="B" selected>Mức giá B</option>
+                    <option value="C">Mức giá C</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Nhu cầu sản phẩm / dịch vụ</label>
+                <textarea id="inp-demand" rows="2" placeholder="Mô tả nhu cầu thiết bị công trình, vật tư..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></textarea>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Ghi chú ban đầu (Bảo mật riêng cho Sale phụ trách)</label>
+                <textarea id="inp-note" rows="2" placeholder="Ghi chú nội bộ..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></textarea>
+              </div>
+
+              <div class="pt-2 flex items-center gap-3">
+                <button type="submit" class="px-5 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold rounded-lg">Lưu & Kích hoạt bảo vệ 90 ngày</button>
+                <button type="button" onclick="navigate('customers')" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-lg">Hủy</button>
+              </div>
+            </form>
+          </div>
+        `;
+        return;
+      }
+
+      if (currentRoute === "customer_detail") {
+        const cust = customers.find(c => c.id === selectedCustomerId);
+        if (!cust) {
+          navigate("customers");
+          return;
+        }
+
+        // Strict RLS Check
+        if (u.role !== "admin" && cust.current_owner_id !== u.id) {
+          container.innerHTML = `<div class="p-6 bg-red-50 border border-red-200 rounded-xl text-red-700 font-semibold text-sm">Bạn không có quyền xem thông tin riêng tư của khách hàng thuộc Sale khác.</div>`;
+          return;
+        }
+
+        const owner = users.find(x => x.id === cust.current_owner_id);
+        const rem = daysRemaining(cust.protection_end_at);
+
+        titleEl.textContent = cust.company_name_vi;
+        subEl.textContent = `MST: ${cust.tax_code} • Phụ trách hiện tại: ${owner ? owner.name : "Chờ Sale nhận"}`;
+
+        container.innerHTML = `
+          <div class="mb-4">
+            <button onclick="navigate('customers')" class="text-xs font-semibold text-blue-700 hover:underline">← Quay lại danh sách khách hàng</button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- LEFT: CUSTOMER INFO -->
+            <div class="lg:col-span-2 space-y-6">
+              <div class="bg-white rounded-xl border border-slate-200 p-5">
+                <div class="flex flex-wrap items-start justify-between gap-2 pb-4 border-b border-slate-100">
+                  <div>
+                    <span class="px-2.5 py-1 rounded-full text-xs font-bold ${cust.status === "protected" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-amber-50 text-amber-700 border border-amber-200"}">
+                      ${cust.status === "protected" ? `Đang bảo vệ (còn ${rem} ngày)` : "Chờ Sale nhận"}
+                    </span>
+                    <h2 class="text-base font-bold text-[#0f294a] mt-2">${cust.company_name_vi}</h2>
+                    ${cust.company_name_cn ? `<div class="text-sm text-slate-600 font-cn">${cust.company_name_cn}</div>` : ""}
+                    ${cust.company_name_en ? `<div class="text-xs text-slate-500">${cust.company_name_en}</div>` : ""}
+                  </div>
+                  <div class="text-right text-xs text-slate-500">
+                    <div>Bắt đầu bảo vệ: <strong class="text-slate-800">${formatDate(cust.protection_start_at)}</strong></div>
+                    <div>Hết hạn bảo vệ: <strong class="text-red-600">${formatDate(cust.protection_end_at)}</strong></div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 text-sm">
+                  <div><span class="text-xs text-slate-500 block">Mã số thuế</span><strong>${cust.tax_code}</strong></div>
+                  <div><span class="text-xs text-slate-500 block">Email công ty</span><strong>${cust.company_email || "—"}</strong></div>
+                  <div class="sm:col-span-2"><span class="text-xs text-slate-500 block">Địa chỉ đăng ký</span><span>${cust.address || "—"}</span></div>
+                  <div><span class="text-xs text-slate-500 block">Ngành nghề</span><span>${cust.industry || "—"}</span></div>
+                  <div><span class="text-xs text-slate-500 block">Nguồn khách hàng</span><span>${cust.source || "—"}</span></div>
+                  <div class="sm:col-span-2"><span class="text-xs text-slate-500 block">Nhu cầu sản phẩm / dịch vụ</span><span>${cust.demand || "—"}</span></div>
+                </div>
+
+                <!-- INDEPENDENT TIER & PRICE LEVEL UPDATE -->
+                <div class="mt-5 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Hạng khách hàng (A/B/C)</label>
+                    <select onchange="updateCustomerClassification('${cust.id}', 'tier', this.value)" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+                      <option value="A" ${cust.tier === "A" ? "selected" : ""}>Hạng A</option>
+                      <option value="B" ${cust.tier === "B" ? "selected" : ""}>Hạng B</option>
+                      <option value="C" ${cust.tier === "C" ? "selected" : ""}>Hạng C</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Mức giá khách hàng (A/B/C - Độc lập)</label>
+                    <select onchange="updateCustomerClassification('${cust.id}', 'price_level', this.value)" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+                      <option value="A" ${cust.price_level === "A" ? "selected" : ""}>Mức giá A</option>
+                      <option value="B" ${cust.price_level === "B" ? "selected" : ""}>Mức giá B</option>
+                      <option value="C" ${cust.price_level === "C" ? "selected" : ""}>Mức giá C</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <!-- PRIVATE NOTES -->
+              <div class="bg-white rounded-xl border border-slate-200 p-5">
+                <h3 class="font-bold text-sm text-[#0f294a] mb-3">Ghi chú chăm sóc khách hàng (Riêng tư)</h3>
+                <div class="space-y-2.5 mb-4">
+                  ${cust.notes.length ? cust.notes.map(n => `
+                    <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+                      <div class="flex justify-between text-slate-500 mb-1">
+                        <strong>${n.author}</strong>
+                        <span>${formatDateTime(n.created_at)}</span>
+                      </div>
+                      <p class="text-slate-800">${n.content}</p>
+                    </div>
+                  `).join("") : `<div class="text-xs text-slate-400">Chưa có ghi chú nào.</div>`}
+                </div>
+                <form onsubmit="handleAddNote(event, '${cust.id}')" class="flex gap-2">
+                  <input id="new-note-input" required type="text" placeholder="Nhập ghi chú trao đổi mới..." class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+                  <button type="submit" class="px-4 py-2 bg-[#0f294a] text-white text-xs font-semibold rounded-lg">Thêm ghi chú</button>
+                </form>
+              </div>
+            </div>
+
+            <!-- RIGHT: ACTIONS & OWNERSHIP HISTORY -->
+            <div class="space-y-6">
+              <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+                <h3 class="font-bold text-sm text-[#0f294a]">Nghiệp vụ bảo vệ & Giao dịch</h3>
+
+                <button onclick="openExtensionModal('${cust.id}')" ${cust.has_used_extension ? "disabled" : ""} class="w-full py-2.5 px-3 rounded-lg text-xs font-semibold border ${cust.has_used_extension ? "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed" : "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"}">
+                  ${cust.has_used_extension ? "Đã sử dụng quyền gia hạn (+30 ngày)" : "Gửi yêu cầu gia hạn (+30 ngày)"}
+                </button>
+
+                <button onclick="openTransactionModal('${cust.id}')" class="w-full py-2.5 px-3 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">
+                  Gửi yêu cầu xác nhận giao dịch (+180 ngày)
+                </button>
+
+                ${u.role === "admin" ? `
+                  <div class="pt-3 border-t border-slate-100">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Admin chuyển quyền sở hữu</label>
+                    <select onchange="adminTransferOwner('${cust.id}', this.value)" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+                      <option value="">-- Chọn Sale nhận chuyển giao --</option>
+                      ${users.filter(x => x.role === "sale" && x.status === "active").map(s => `<option value="${s.id}" ${s.id === cust.current_owner_id ? "selected" : ""}>${s.name}</option>`).join("")}
+                    </select>
+                  </div>
+                ` : ""}
+              </div>
+
+              <div class="bg-white rounded-xl border border-slate-200 p-5">
+                <h3 class="font-bold text-sm text-[#0f294a] mb-3">Lịch sử sở hữu (Không thể xóa)</h3>
+                <div class="space-y-2.5 text-xs">
+                  ${cust.ownership_history.map(h => `
+                    <div class="p-2.5 rounded bg-slate-50 border border-slate-200">
+                      <div class="font-bold text-slate-800">${h.sale_name}</div>
+                      <div class="text-slate-600">${h.type}</div>
+                      <div class="text-slate-400 mt-0.5">Từ: ${formatDate(h.started_at)} ${h.ended_at ? `→ Đến: ${formatDate(h.ended_at)}` : "(Hiện tại)"}</div>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (currentRoute === "public_pool") {
+        titleEl.textContent = "Danh sách khách hàng chờ nhận (Kho công khai)";
+        subEl.textContent = "Chỉ hiển thị thông tin cơ bản. Ẩn toàn bộ ghi chú và lịch sử riêng tư của Sale trước.";
+
+        const pool = customers.filter(c => c.status === "public_pool");
+
+        container.innerHTML = `
+          <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b border-slate-200">
+                    <th class="py-3 px-4">Tên công ty</th>
+                    <th class="py-3 px-4">Mã số thuế</th>
+                    <th class="py-3 px-4">Địa chỉ</th>
+                    <th class="py-3 px-4">Ngành nghề</th>
+                    <th class="py-3 px-4">Ngày hết hạn cũ</th>
+                    <th class="py-3 px-4 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                  ${pool.length ? pool.map(c => `
+                    <tr class="hover:bg-slate-50">
+                      <td class="py-3 px-4 font-semibold text-[#0f294a]">
+                        ${c.company_name_vi}
+                        ${c.company_name_cn ? `<div class="text-xs text-slate-500 font-cn">${c.company_name_cn}</div>` : ""}
+                      </td>
+                      <td class="py-3 px-4 font-mono text-xs font-bold">${c.tax_code}</td>
+                      <td class="py-3 px-4 text-xs text-slate-600">${c.address || "—"}</td>
+                      <td class="py-3 px-4 text-xs">${c.industry || "—"}</td>
+                      <td class="py-3 px-4 text-xs text-red-600 font-medium">${formatDate(c.protection_end_at)}</td>
+                      <td class="py-3 px-4 text-right">
+                        <button onclick="claimCustomer('${c.id}')" class="px-3.5 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold">
+                          Nhận khách (90 ngày)
+                        </button>
+                      </td>
+                    </tr>
+                  `).join("") : `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">Hiện không có khách hàng nào đang chờ nhận.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (currentRoute === "extensions") {
+        titleEl.textContent = "Quản lý yêu cầu gia hạn (+30 ngày)";
+        subEl.textContent = "Mỗi khách hàng chỉ được gửi yêu cầu gia hạn 1 lần. Chỉ cộng 30 ngày khi Admin duyệt.";
+
+        const list = u.role === "admin" ? extensionRequests : extensionRequests.filter(x => x.sale_id === u.id);
+
+        container.innerHTML = `
+          <div class="space-y-3">
+            ${list.length ? list.map(ext => {
+              const cust = customers.find(c => c.id === ext.customer_id);
+              const sale = users.find(x => x.id === ext.sale_id);
+              return `
+                <div class="bg-white p-5 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+                  <div class="space-y-1 max-w-2xl">
+                    <div class="flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded text-[11px] font-bold ${ext.status === "pending" ? "bg-amber-100 text-amber-800" : ext.status === "approved" ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}">
+                        ${ext.status === "pending" ? "Chờ Admin duyệt" : ext.status === "approved" ? "Đã duyệt (+30 ngày)" : "Đã từ chối"}
+                      </span>
+                      <span class="text-xs text-slate-500">Sale đề xuất: <strong>${sale ? sale.name : ""}</strong></span>
+                    </div>
+                    <div class="font-bold text-[#0f294a]">${cust ? cust.company_name_vi : ""} (MST: ${cust ? cust.tax_code : ""})</div>
+                    <div class="text-xs text-slate-700 bg-slate-50 p-2.5 rounded border border-slate-200"><strong>Lý do gia hạn:</strong> ${ext.reason}</div>
+                  </div>
+                  ${u.role === "admin" && ext.status === "pending" ? `
+                    <div class="flex items-center gap-2">
+                      <button onclick="reviewExtension('${ext.id}', true)" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Duyệt (+30 ngày)</button>
+                      <button onclick="reviewExtension('${ext.id}', false)" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">Từ chối</button>
+                    </div>
+                  ` : ""}
+                </div>
+              `;
+            }).join("") : `<div class="bg-white p-8 rounded-xl border border-slate-200 text-center text-sm text-slate-400">Chưa có yêu cầu gia hạn nào.</div>`}
+          </div>
+        `;
+        return;
+      }
+
+      if (currentRoute === "transactions") {
+        titleEl.textContent = "Yêu cầu xác nhận hoàn thành giao dịch (+180 ngày)";
+        subEl.textContent = "Admin đối chiếu chứng từ qua tin nhắn Zalo và nhấn Xác nhận trên hệ thống để bắt đầu chu kỳ 180 ngày mới.";
+
+        const list = u.role === "admin" ? transactions : transactions.filter(x => x.sale_id === u.id);
+
+        container.innerHTML = `
+          <div class="space-y-3">
+            ${list.length ? list.map(tx => {
+              const cust = customers.find(c => c.id === tx.customer_id);
+              const sale = users.find(x => x.id === tx.sale_id);
+              return `
+                <div class="bg-white p-5 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+                  <div class="space-y-1.5 max-w-2xl">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="px-2 py-0.5 rounded text-[11px] font-bold ${tx.status === "pending" ? "bg-amber-100 text-amber-800" : tx.status === "approved" ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}">
+                        ${tx.status === "pending" ? "Chờ Admin đối chiếu Zalo & Xác nhận" : tx.status === "approved" ? "Đã xác nhận (+180 ngày)" : "Từ chối xác nhận"}
+                      </span>
+                      <span class="text-xs text-slate-500">Sale: <strong>${sale ? sale.name : ""}</strong> • Ngày GD: <strong>${tx.transaction_date}</strong></span>
+                    </div>
+                    <div class="font-bold text-[#0f294a]">${cust ? cust.company_name_vi : ""} (MST: ${cust ? cust.tax_code : ""})</div>
+                    <div class="text-xs text-slate-700 bg-slate-50 p-2.5 rounded border border-slate-200">
+                      <div><strong>Nội dung giao dịch:</strong> ${tx.transaction_info}</div>
+                      ${tx.transaction_amount ? `<div class="mt-1"><strong>Giá trị giao dịch:</strong> <span class="text-blue-700 font-bold">${tx.transaction_amount}</span></div>` : ""}
+                    </div>
+                    ${tx.confirmed_at ? `<div class="text-[11px] text-emerald-700">Xác nhận bởi <strong>${tx.confirmed_by}</strong> lúc ${formatDateTime(tx.confirmed_at)}</div>` : ""}
+                  </div>
+                  ${u.role === "admin" && tx.status === "pending" ? `
+                    <div class="flex items-center gap-2">
+                      <button onclick="reviewTransaction('${tx.id}', true)" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Xác nhận hoàn thành (+180 ngày)</button>
+                      <button onclick="reviewTransaction('${tx.id}', false)" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">Từ chối</button>
+                    </div>
+                  ` : ""}
+                </div>
+              `;
+            }).join("") : `<div class="bg-white p-8 rounded-xl border border-slate-200 text-center text-sm text-slate-400">Chưa có yêu cầu xác nhận giao dịch nào.</div>`}
+          </div>
+        `;
+        return;
+      }
+
+      if (currentRoute === "users" && u.role === "admin") {
+        titleEl.textContent = "Quản lý tài khoản Sale";
+        subEl.textContent = "Cấp tài khoản mới, đặt lại mật khẩu, khóa hoặc mở khóa quyền truy cập ngay lập tức";
+
+        container.innerHTML = `
+          <div class="bg-white p-5 rounded-xl border border-slate-200 mb-6">
+            <h3 class="font-bold text-sm text-[#0f294a] mb-3">Tạo tài khoản Sale mới</h3>
+            <form onsubmit="handleCreateSaleUser(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <input id="sale-name" required type="text" placeholder="Họ và tên Sale" class="px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+              <input id="sale-email" required type="email" placeholder="Email đăng nhập" class="px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+              <input id="sale-pwd" required type="text" placeholder="Mật khẩu cấp tạm" class="px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+              <button type="submit" class="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold rounded-lg">+ Cấp tài khoản</button>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b border-slate-200">
+                  <th class="py-3 px-4">Nhân viên</th>
+                  <th class="py-3 px-4">Email</th>
+                  <th class="py-3 px-4">Vai trò</th>
+                  <th class="py-3 px-4">Trạng thái</th>
+                  <th class="py-3 px-4 text-right">Hành động</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                ${users.map(usr => `
+                  <tr>
+                    <td class="py-3 px-4 font-semibold">${usr.name}</td>
+                    <td class="py-3 px-4 text-xs font-mono">${usr.email}</td>
+                    <td class="py-3 px-4 text-xs uppercase font-bold">${usr.role}</td>
+                    <td class="py-3 px-4">
+                      <span class="px-2 py-0.5 rounded-full text-xs font-bold ${usr.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-red-100 text-red-700"}">
+                        ${usr.status === "active" ? "Đang hoạt động" : "Đã khóa"}
+                      </span>
+                    </td>
+                    <td class="py-3 px-4 text-right space-x-2">
+                      ${usr.role !== "admin" ? `
+                        <button onclick="toggleUserLock('${usr.id}')" class="px-3 py-1 rounded text-xs font-semibold border ${usr.status === "active" ? "border-red-300 text-red-700 hover:bg-red-50" : "border-emerald-300 text-emerald-700 hover:bg-emerald-50"}">
+                          ${usr.status === "active" ? "Khóa tài khoản" : "Mở khóa"}
+                        </button>
+                        <button onclick="resetSalePassword('${usr.id}')" class="px-3 py-1 rounded text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50">
+                          Đặt lại mật khẩu
+                        </button>
+                      ` : `<span class="text-xs text-slate-400">Admin hệ thống</span>`}
+                    </td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+        return;
+      }
+
+      if (currentRoute === "logs") {
+        titleEl.textContent = "Lịch sử hoạt động hệ thống (Nhật ký bất biến)";
+        subEl.textContent = "Ghi nhận đầy đủ người thực hiện, thời gian và dữ liệu thay đổi. Sale không thể chỉnh sửa hoặc xóa.";
+
+        container.innerHTML = `
+          <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b border-slate-200">
+                  <th class="py-3 px-4">Thời gian</th>
+                  <th class="py-3 px-4">Người thực hiện</th>
+                  <th class="py-3 px-4">Hành động</th>
+                  <th class="py-3 px-4">Chi tiết thay đổi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                ${activityLogs.map(l => `
+                  <tr>
+                    <td class="py-3 px-4 text-xs font-mono text-slate-500">${l.time}</td>
+                    <td class="py-3 px-4 text-xs font-bold text-slate-800">${l.actor}</td>
+                    <td class="py-3 px-4 text-xs font-semibold text-blue-700">${l.action}</td>
+                    <td class="py-3 px-4 text-xs text-slate-700">${l.detail}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+        return;
+      }
+
+      if (currentRoute === "export" && u.role === "admin") {
+        titleEl.textContent = "Báo cáo & Xuất dữ liệu Excel";
+        subEl.textContent = "Xuất danh sách khách hàng toàn hệ thống kèm trạng thái bảo vệ và Sale phụ trách";
+
+        container.innerHTML = `
+          <div class="bg-white p-6 rounded-xl border border-slate-200 max-w-xl space-y-4">
+            <h3 class="font-bold text-base text-[#0f294a]">Xuất file dữ liệu khách hàng LEOREN</h3>
+            <p class="text-xs text-slate-600">File xuất ra định dạng chuẩn UTF-8 BOM để mở trực tiếp trên Microsoft Excel (MacBook & Windows) không bị lỗi font tiếng Việt và tiếng Trung.</p>
+            <button onclick="exportExcelCSV()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg">
+              Tải xuống file Excel (.csv)
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      if (currentRoute === "notifications") {
+        titleEl.textContent = "Thông báo hệ thống";
+        subEl.textContent = "Cảnh báo hết hạn 15 / 7 / 3 ngày và thông báo trạng thái duyệt yêu cầu";
+
+        const myNotifs = notifications.filter(n => u.role === "admin" ? n.target_role === "admin" : n.target_role === "sale");
+        myNotifs.forEach(n => n.read = true);
+        renderSidebar();
+
+        container.innerHTML = `
+          <div class="space-y-3 max-w-2xl">
+            ${myNotifs.map(n => `
+              <div class="bg-white p-4 rounded-xl border border-slate-200 flex items-start justify-between gap-3">
+                <div>
+                  <div class="font-bold text-sm text-[#0f294a]">${n.title}</div>
+                  <div class="text-xs text-slate-600 mt-1">${n.message}</div>
+                </div>
+                <span class="text-[11px] text-slate-400 shrink-0">${n.time}</span>
+              </div>
+            `).join("")}
+          </div>
+        `;
+      }
+    }
+
+    function renderCustomerTableHTML(list, currentUser) {
+      if (!list.length) {
+        return `<div class="p-8 text-center text-sm text-slate-400">Không có dữ liệu khách hàng phù hợp.</div>`;
+      }
+      return `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b border-slate-200">
+                <th class="py-3 px-4">Công ty</th>
+                <th class="py-3 px-4">Mã số thuế</th>
+                <th class="py-3 px-4">Hạng / Mức giá</th>
+                ${currentUser.role === "admin" ? `<th class="py-3 px-4">Sale phụ trách</th>` : ""}
+                <th class="py-3 px-4">Hết hạn bảo vệ</th>
+                <th class="py-3 px-4 text-right">Chi tiết</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              ${list.map(c => {
+                const owner = users.find(x => x.id === c.current_owner_id);
+                const rem = daysRemaining(c.protection_end_at);
+                return `
+                  <tr class="hover:bg-slate-50">
+                    <td class="py-3 px-4">
+                      <div class="font-semibold text-[#0f294a]">${c.company_name_vi}</div>
+                      ${c.company_name_cn ? `<div class="text-xs text-slate-500 font-cn">${c.company_name_cn}</div>` : ""}
+                    </td>
+                    <td class="py-3 px-4 font-mono text-xs font-bold">${c.tax_code}</td>
+                    <td class="py-3 px-4 text-xs">
+                      <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-800 font-bold border border-blue-200">Hạng ${c.tier}</span>
+                      <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-bold border border-slate-200 ml-1">Giá ${c.price_level}</span>
+                    </td>
+                    ${currentUser.role === "admin" ? `<td class="py-3 px-4 text-xs font-medium">${owner ? owner.name : "<span class='text-amber-600'>Chờ nhận</span>"}</td>` : ""}
+                    <td class="py-3 px-4 text-xs">
+                      ${c.status === "public_pool"
+                        ? `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">Chờ Sale nhận</span>`
+                        : `<div class="font-semibold ${rem <= 15 ? "text-red-600" : "text-slate-800"}">${formatDate(c.protection_end_at)}</div>
+                           <div class="text-[11px] ${rem <= 15 ? "text-red-500 font-bold" : "text-slate-400"}">Còn ${rem} ngày</div>`
+                      }
+                    </td>
+                    <td class="py-3 px-4 text-right">
+                      <button onclick="navigate('customer_detail', '${c.id}')" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700">
+                        Xem & Xử lý
+                      </button>
+                    </td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 6. BUSINESS INTERACTIONS
+    // =========================================================================
+    function applyCustomerFilters() {
+      const u = getCurrentUser();
+      const q = (document.getElementById("filter-search")?.value || "").toLowerCase().trim();
+      const tier = document.getElementById("filter-tier")?.value || "";
+      const price = document.getElementById("filter-price")?.value || "";
+
+      let list = u.role === "admin" ? customers : customers.filter(c => c.current_owner_id === u.id);
+      if (currentRoute === "expiring") {
+        list = list.filter(c => c.status === "protected" && daysRemaining(c.protection_end_at) <= 15);
+      }
+      if (q) {
+        list = list.filter(c =>
+          c.company_name_vi.toLowerCase().includes(q) ||
+          (c.company_name_cn || "").toLowerCase().includes(q) ||
+          (c.company_name_en || "").toLowerCase().includes(q) ||
+          c.tax_code.toLowerCase().includes(q)
+        );
+      }
+      if (tier) list = list.filter(c => c.tier === tier);
+      if (price) list = list.filter(c => c.price_level === price);
+
+      document.getElementById("filtered-customers-wrap").innerHTML = renderCustomerTableHTML(list, u);
+    }
+
+    function checkTaxCodeLive() {
+      const code = (document.getElementById("inp-tax")?.value || "").trim().toUpperCase();
+      const box = document.getElementById("tax-check-result");
+      if (!code) {
+        box.innerHTML = "";
+        return false;
+      }
+      const existing = customers.find(c => c.tax_code.toUpperCase() === code);
+      if (existing) {
+        box.innerHTML = `
+          <div class="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700">
+            <strong>Khách hàng này đã tồn tại trên hệ thống. Vui lòng kiểm tra lại trước khi tạo mới.</strong>
+            <div class="mt-1 text-[11px] text-slate-700">Tên công ty: ${existing.company_name_vi} (MST: ${existing.tax_code}) — <em>Thông tin Sale phụ trách & ghi chú được bảo mật.</em></div>
+          </div>
+        `;
+        return true;
+      } else {
+        box.innerHTML = `<span class="text-emerald-700 font-semibold">✓ Mã số thuế hợp lệ, chưa tồn tại trên hệ thống.</span>`;
+        return false;
+      }
+    }
+
+    function handleCreateCustomer(e) {
+      e.preventDefault();
+      if (checkTaxCodeLive()) {
+        showToast("Không thể tạo khách hàng trùng Mã số thuế!", "error");
+        return;
+      }
+      const u = getCurrentUser();
+      const tax = document.getElementById("inp-tax").value.trim().toUpperCase();
+      const nameVi = document.getElementById("inp-name-vi").value.trim();
+      const nameCn = document.getElementById("inp-name-cn").value.trim();
+      const nameEn = document.getElementById("inp-name-en").value.trim();
+      const email = document.getElementById("inp-email").value.trim();
+      const address = document.getElementById("inp-address").value.trim();
+      const industry = document.getElementById("inp-industry").value.trim();
+      const source = document.getElementById("inp-source").value.trim();
+      const tier = document.getElementById("inp-tier").value;
+      const price = document.getElementById("inp-price").value;
+      const demand = document.getElementById("inp-demand").value.trim();
+      const note = document.getElementById("inp-note").value.trim();
+
+      const nowIso = new Date().toISOString();
+      const newCust = {
+        id: "c-" + Date.now(),
+        company_name_vi: nameVi,
+        company_name_cn: nameCn,
+        company_name_en: nameEn,
+        tax_code: tax,
+        address,
+        company_email: email,
+        industry,
+        source,
+        demand,
+        tier,
+        price_level: price,
+        status: "protected",
+        current_owner_id: u.id,
+        created_by: u.id,
+        protection_start_at: nowIso,
+        protection_end_at: addDays(new Date(), 90),
+        has_used_extension: false,
+        notes: note ? [{ id: "n-" + Date.now(), sale_id: u.id, author: u.name, content: note, created_at: nowIso }] : [],
+        ownership_history: [{ sale_name: u.name, type: "Tạo mới (90 ngày)", started_at: nowIso, ended_at: null }]
+      };
+
+      customers.unshift(newCust);
+      addLog("Tạo khách hàng mới", `${nameVi} (MST: ${tax}) - Bảo vệ 90 ngày`);
+      showToast("Đã tạo khách hàng và kích hoạt bảo vệ 90 ngày!");
+      navigate("customer_detail", newCust.id);
+    }
+
+    function updateCustomerClassification(custId, field, value) {
+      const cust = customers.find(c => c.id === custId);
+      if (!cust) return;
+      const oldVal = cust[field];
+      cust[field] = value;
+      const label = field === "tier" ? "Hạng khách hàng" : "Mức giá khách hàng";
+      addLog(`Cập nhật ${label}`, `${cust.company_name_vi}: ${oldVal} → ${value}`);
+      showToast(`Đã cập nhật ${label} thành ${value} (độc lập)`);
+    }
+
+    function handleAddNote(e, custId) {
+      e.preventDefault();
+      const u = getCurrentUser();
+      const cust = customers.find(c => c.id === custId);
+      const inp = document.getElementById("new-note-input");
+      if (!cust || !inp.value.trim()) return;
+      cust.notes.unshift({
+        id: "n-" + Date.now(),
+        sale_id: u.id,
+        author: u.name,
+        content: inp.value.trim(),
+        created_at: new Date().toISOString()
+      });
+      addLog("Thêm ghi chú khách hàng", cust.company_name_vi);
+      renderView();
+      showToast("Đã lưu ghi chú riêng tư.");
+    }
+
+    function claimCustomer(custId) {
+      const u = getCurrentUser();
+      const cust = customers.find(c => c.id === custId);
+      if (!cust || cust.status !== "public_pool") {
+        showToast("Khách hàng này vừa được một nhân viên khác nhận. Vui lòng tải lại danh sách.", "error");
+        renderView();
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      cust.status = "protected";
+      cust.current_owner_id = u.id;
+      cust.protection_start_at = nowIso;
+      cust.protection_end_at = addDays(new Date(), 90);
+      cust.ownership_history.push({
+        sale_name: u.name,
+        type: "Nhận từ danh sách chờ (90 ngày mới)",
+        started_at: nowIso,
+        ended_at: null
+      });
+      addLog("Nhận khách hàng hết hạn", `${cust.company_name_vi} → ${u.name}`);
+      showToast(`Nhận khách thành công! Chu kỳ bảo vệ mới 90 ngày đã bắt đầu.`);
+      navigate("customer_detail", cust.id);
+    }
+
+    function openExtensionModal(custId) {
+      const cust = customers.find(c => c.id === custId);
+      if (!cust || cust.has_used_extension) return;
+      openModal(`
+        <div class="p-5">
+          <h3 class="font-bold text-base text-[#0f294a]">Yêu cầu gia hạn bảo vệ (+30 ngày)</h3>
+          <p class="text-xs text-slate-500 mt-1">Khách hàng: <strong>${cust.company_name_vi}</strong> (Mỗi khách chỉ được yêu cầu gia hạn 1 lần).</p>
+          <form onsubmit="submitExtensionRequest(event, '${cust.id}')" class="mt-4 space-y-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Lý do gia hạn (Bắt buộc) *</label>
+              <textarea id="ext-reason" required rows="3" placeholder="Nêu rõ tiến độ đàm phán, lý do cần gia hạn thêm 30 ngày..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 text-xs font-semibold bg-slate-100 rounded-lg">Hủy</button>
+              <button type="submit" class="px-4 py-2 text-xs font-semibold bg-blue-700 text-white rounded-lg">Gửi Admin duyệt</button>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    function submitExtensionRequest(e, custId) {
+      e.preventDefault();
+      const u = getCurrentUser();
+      const cust = customers.find(c => c.id === custId);
+      const reason = document.getElementById("ext-reason").value.trim();
+      cust.has_used_extension = true;
+      extensionRequests.unshift({
+        id: "ext-" + Date.now(),
+        customer_id: cust.id,
+        sale_id: u.id,
+        reason,
+        status: "pending",
+        created_at: new Date().toISOString()
+      });
+      notifications.unshift({
+        id: "nt-" + Date.now(),
+        target_role: "admin",
+        title: "Yêu cầu gia hạn mới",
+        message: `${u.name} gửi yêu cầu gia hạn 30 ngày cho ${cust.company_name_vi}.`,
+        read: false,
+        time: "Vừa xong"
+      });
+      addLog("Gửi yêu cầu gia hạn", `${cust.company_name_vi}`);
+      closeModal();
+      renderSidebar();
+      renderView();
+      showToast("Đã gửi yêu cầu gia hạn lên Admin!");
+    }
+
+    function reviewExtension(extId, approve) {
+      const ext = extensionRequests.find(x => x.id === extId);
+      if (!ext) return;
+      const cust = customers.find(c => c.id === ext.customer_id);
+      ext.status = approve ? "approved" : "rejected";
+      if (approve && cust) {
+        cust.protection_end_at = addDays(cust.protection_end_at, 30);
+        addLog("Admin duyệt gia hạn (+30 ngày)", `${cust.company_name_vi} → Hạn mới: ${formatDate(cust.protection_end_at)}`);
+        showToast("Đã duyệt gia hạn! Cộng thêm 30 ngày vào ngày hết hạn hiện tại.");
+      } else {
+        addLog("Admin từ chối gia hạn", `${cust ? cust.company_name_vi : ""}`);
+        showToast("Đã từ chối yêu cầu gia hạn. Ngày hết hạn giữ nguyên.", "warn");
+      }
+      renderSidebar();
+      renderView();
+    }
+
+    function openTransactionModal(custId) {
+      const cust = customers.find(c => c.id === custId);
+      if (!cust) return;
+      openModal(`
+        <div class="p-5">
+          <h3 class="font-bold text-base text-[#0f294a]">Gửi yêu cầu xác nhận giao dịch (+180 ngày)</h3>
+          <p class="text-xs text-slate-500 mt-1">Không cần tải file lên hệ thống. Vui lòng gửi chứng từ qua tin nhắn Zalo để Admin đối chiếu và xác nhận.</p>
+          <form onsubmit="submitTransactionRequest(event, '${cust.id}')" class="mt-4 space-y-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Thông tin giao dịch *</label>
+              <textarea id="tx-info" required rows="3" placeholder="Mô tả hợp đồng/đơn hàng đã chốt và ghi chú đã gửi qua Zalo..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Giá trị giao dịch (nếu có)</label>
+                <input id="tx-amount" type="text" placeholder="VD: 500.000.000 VNĐ" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Ngày giao dịch *</label>
+                <input id="tx-date" required type="date" value="${new Date().toISOString().slice(0, 10)}" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+              </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 text-xs font-semibold bg-slate-100 rounded-lg">Hủy</button>
+              <button type="submit" class="px-4 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-lg">Gửi Admin xác nhận</button>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    function submitTransactionRequest(e, custId) {
+      e.preventDefault();
+      const u = getCurrentUser();
+      const cust = customers.find(c => c.id === custId);
+      transactions.unshift({
+        id: "tx-" + Date.now(),
+        customer_id: cust.id,
+        sale_id: u.id,
+        transaction_info: document.getElementById("tx-info").value.trim(),
+        transaction_amount: document.getElementById("tx-amount").value.trim(),
+        transaction_date: document.getElementById("tx-date").value,
+        status: "pending",
+        confirmed_by: null,
+        confirmed_at: null,
+        created_at: new Date().toISOString()
+      });
+      notifications.unshift({
+        id: "nt-" + Date.now(),
+        target_role: "admin",
+        title: "Yêu cầu xác nhận giao dịch mới",
+        message: `${u.name} gửi yêu cầu xác nhận giao dịch cho ${cust.company_name_vi}.`,
+        read: false,
+        time: "Vừa xong"
+      });
+      addLog("Gửi yêu cầu xác nhận giao dịch", cust.company_name_vi);
+      closeModal();
+      renderSidebar();
+      showToast("Đã gửi yêu cầu xác nhận giao dịch lên Admin!");
+    }
+
+    function reviewTransaction(txId, approve) {
+      const u = getCurrentUser();
+      const tx = transactions.find(x => x.id === txId);
+      if (!tx) return;
+      const cust = customers.find(c => c.id === tx.customer_id);
+      const confirmIso = new Date().toISOString();
+      tx.status = approve ? "approved" : "rejected";
+      tx.confirmed_by = u.name;
+      tx.confirmed_at = confirmIso;
+
+      if (approve && cust) {
+        cust.status = "protected";
+        cust.protection_start_at = confirmIso;
+        cust.protection_end_at = addDays(new Date(), 180);
+        addLog("Admin xác nhận giao dịch (+180 ngày)", `${cust.company_name_vi} → Tính 180 ngày từ ${formatDateTime(confirmIso)}`);
+        showToast("Đã xác nhận giao dịch! Bắt đầu chu kỳ bảo vệ mới 180 ngày kể từ lúc xác nhận.");
+      } else {
+        addLog("Admin từ chối giao dịch", `${cust ? cust.company_name_vi : ""}`);
+        showToast("Đã từ chối xác nhận giao dịch. Thời hạn bảo vệ giữ nguyên.", "warn");
+      }
+      renderSidebar();
+      renderView();
+    }
+
+    function adminTransferOwner(custId, newSaleId) {
+      if (!newSaleId) return;
+      const cust = customers.find(c => c.id === custId);
+      const newSale = users.find(x => x.id === newSaleId);
+      if (!cust || !newSale) return;
+      const nowIso = new Date().toISOString();
+      cust.ownership_history.forEach(h => { if (!h.ended_at) h.ended_at = nowIso; });
+      cust.current_owner_id = newSale.id;
+      cust.ownership_history.push({
+        sale_name: newSale.name,
+        type: "Admin chuyển quyền sở hữu",
+        started_at: nowIso,
+        ended_at: null
+      });
+      addLog("Admin chuyển quyền sở hữu", `${cust.company_name_vi} → ${newSale.name}`);
+      showToast(`Đã chuyển quyền sở hữu sang ${newSale.name}`);
+      renderView();
+    }
+
+    function handleCreateSaleUser(e) {
+      e.preventDefault();
+      const name = document.getElementById("sale-name").value.trim();
+      const email = document.getElementById("sale-email").value.trim();
+      users.push({
+        id: "u-" + Date.now(),
+        email,
+        name,
+        role: "sale",
+        status: "active",
+        mustChangePwd: true
+      });
+      addLog("Cấp tài khoản Sale mới", `${name} (${email})`);
+      showToast(`Đã tạo tài khoản cho ${name}. Yêu cầu đổi mật khẩu ở lần đăng nhập đầu tiên.`);
+      renderView();
+    }
+
+    function toggleUserLock(userId) {
+      const target = users.find(x => x.id === userId);
+      if (!target) return;
+      target.status = target.status === "active" ? "locked" : "active";
+      addLog(target.status === "locked" ? "Khóa tài khoản Sale" : "Mở khóa tài khoản Sale", target.email);
+      showToast(target.status === "locked" ? `Đã khóa tài khoản ${target.email} và thu hồi phiên truy cập.` : `Đã mở khóa ${target.email}`);
+      renderView();
+    }
+
+    function resetSalePassword(userId) {
+      const target = users.find(x => x.id === userId);
+      if (!target) return;
+      target.mustChangePwd = true;
+      addLog("Admin đặt lại mật khẩu Sale", target.email);
+      showToast(`Đã đặt lại mật khẩu tạm cho ${target.name}.`);
+    }
+
+    function exportExcelCSV() {
+      const headers = ["Ten cong ty (VI)", "Ten cong ty (CN)", "Ma so thue", "Hang KH", "Muc gia", "Trang thai", "Sale phu trach", "Het han bao ve"];
+      const rows = customers.map(c => {
+        const owner = users.find(x => x.id === c.current_owner_id);
+        return [
+          c.company_name_vi,
+          c.company_name_cn || "",
+          c.tax_code,
+          c.tier,
+          c.price_level,
+          c.status === "protected" ? "Dang bao ve" : "Cho Sale nhan",
+          owner ? owner.name : "",
+          formatDate(c.protection_end_at)
+        ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(",");
+      });
+      const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `LEOREN_CRM_Customers_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      addLog("Xuất dữ liệu Excel", `${customers.length} khách hàng`);
+      showToast("Đã tải xuống file báo cáo Excel (.csv)!");
+    }
+
+    // =========================================================================
+    // 7. MODAL & LOGIN PREVIEW
+    // =========================================================================
+    function openModal(html) {
+      const bd = document.getElementById("modal-backdrop");
+      document.getElementById("modal-box").innerHTML = html;
+      bd.classList.remove("hidden");
+      bd.classList.add("flex");
+    }
+
+    function closeModal() {
+      const bd = document.getElementById("modal-backdrop");
+      bd.classList.add("hidden");
+      bd.classList.remove("flex");
+    }
+
+    function openLoginModal() {
+      openModal(`
+        <div class="bg-[#0f294a] px-5 py-4 text-white flex justify-between items-center">
+          <div>
+            <div class="font-bold text-base">Mô phỏng Đăng nhập & Đổi mật khẩu lần đầu</div>
+            <div class="text-xs text-blue-200">Kiểm tra luồng bảo mật tài khoản LEOREN</div>
+          </div>
+          <button onclick="closeModal()" class="text-blue-200 hover:text-white text-lg font-bold">×</button>
+        </div>
+        <div class="p-5 space-y-4">
+          <div class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+            Khi Sale đăng nhập bằng mật khẩu do Admin cấp lần đầu tiên, hệ thống bắt buộc chuyển sang màn hình đổi mật khẩu mới trước khi truy cập CRM.
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu mới (tối thiểu 8 ký tự)</label>
+            <input id="demo-new-pwd" type="password" value="Leoren@2026" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+          <div class="flex justify-end gap-2">
+            <button onclick="closeModal()" class="px-4 py-2 text-xs font-semibold bg-slate-100 rounded-lg">Đóng</button>
+            <button onclick="closeModal(); showToast('Đã cập nhật mật khẩu mới và mở khóa quyền truy cập CRM!');" class="px-4 py-2 text-xs font-semibold bg-blue-700 text-white rounded-lg">Xác nhận đổi mật khẩu</button>
+          </div>
+        </div>
+      `);
+    }
+
+    // INIT
+    renderSidebar();
+    renderView();
+  </script>
+</body>
+</html>
